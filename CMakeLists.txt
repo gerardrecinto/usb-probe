@@ -1,0 +1,46 @@
+cmake_minimum_required(VERSION 3.16)
+project(usbprobe VERSION 1.0.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+
+option(USBPROBE_WITH_LIBUSB "Enumerate real devices through libusb-1.0" ON)
+
+find_package(Threads REQUIRED)
+
+add_library(usbprobe_core src/format.cpp src/monitor.cpp)
+target_include_directories(usbprobe_core PUBLIC include)
+target_link_libraries(usbprobe_core PUBLIC Threads::Threads)
+if(MSVC)
+  target_compile_options(usbprobe_core PRIVATE /W4)
+else()
+  target_compile_options(usbprobe_core PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+set(HAVE_LIBUSB OFF)
+if(USBPROBE_WITH_LIBUSB)
+  find_path(LIBUSB_INCLUDE_DIR libusb.h PATH_SUFFIXES libusb-1.0)
+  find_library(LIBUSB_LIBRARY NAMES usb-1.0 libusb-1.0 libusb)
+  if(LIBUSB_INCLUDE_DIR AND LIBUSB_LIBRARY)
+    set(HAVE_LIBUSB ON)
+  endif()
+endif()
+
+if(HAVE_LIBUSB)
+  add_library(usbprobe_enum src/enumerate_libusb.cpp)
+  target_include_directories(usbprobe_enum PRIVATE ${LIBUSB_INCLUDE_DIR})
+  target_link_libraries(usbprobe_enum PUBLIC usbprobe_core ${LIBUSB_LIBRARY})
+else()
+  add_library(usbprobe_enum src/enumerate_none.cpp)
+  target_link_libraries(usbprobe_enum PUBLIC usbprobe_core)
+endif()
+message(STATUS "usbprobe: libusb ${HAVE_LIBUSB}")
+
+add_executable(usbprobe src/main.cpp)
+target_link_libraries(usbprobe PRIVATE usbprobe_enum)
+
+enable_testing()
+add_executable(usbprobe_tests tests/tests.cpp)
+target_link_libraries(usbprobe_tests PRIVATE usbprobe_core)
+add_test(NAME unit COMMAND usbprobe_tests)

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>usb-probe</title>
+<style>body{font:16px/1.55 system-ui,sans-serif;max-width:760px;margin:40px auto;padding:0 18px;color:#1d2433;background:#fafbfc}
+h1{margin-bottom:4px}.pill{display:inline-block;background:#e6edf7;border-radius:12px;padding:2px 10px;margin:0 6px 6px 0;font-size:13px}
+pre{background:#0f1623;color:#d7e2f5;padding:14px;border-radius:8px;overflow:auto;font-size:13px}
+td,th{text-align:left;padding:6px 10px;border-bottom:1px solid #dde3ee;vertical-align:top}table{border-collapse:collapse;width:100%}a{color:#1f5fd1}</style></head>
+<body>
+<h1>usb-probe</h1>
+<p><span class="pill">C++17</span><span class="pill">CMake</span><span class="pill">libusb-1.0</span><span class="pill">multithreaded</span><span class="pill">Linux, macOS, Windows</span></p>
+<p>List USB devices and watch them attach and detach, with one background thread and a build that works with or without libusb.</p>
+<p><a href="https://github.com/gerardrecinto/usb-probe">Source on GitHub</a></p>
+<h2>Real output</h2>
+<pre>$ usbprobe list
+BUS ADDR VID:PID    CLASS          PRODUCT
+001 003  0bda:1100  per-interface  HID Device
+001 002  0bda:0409  hub            USB3.2 Hub
+001 001  0bda:5409  hub            USB2.1 Hub
+000 005  343c:5361  unknown        USB Type-C Digital AV Adapter
+000 004  05e3:0764  per-interface  USB Storage</pre>
+<h2>How it works</h2>
+<table>
+<tr><th>enumerate()</th><td>Reads each device descriptor through libusb, tries the product string, frees everything before it returns.</td></tr>
+<tr><th>diff()</th><td>Two snapshots in, added and removed devices out. A pure function, so it is tested without hardware.</td></tr>
+<tr><th>Monitor</th><td>Baseline taken in <code>start()</code>, polling on its own thread, <code>stop()</code> wakes it through a condition variable and is safe to call twice or from two threads.</td></tr>
+</table>
+<h2>Choices and what they cost</h2>
+<table>
+<tr><th>Polling, not hotplug callbacks</th><td>Works on every platform libusb supports, Windows included. Costs one enumeration per interval. Use callbacks if you need sub-second latency on Linux or macOS only.</td></tr>
+<tr><th>Baseline in start()</th><td>A unit test caught a device attached right after start() being folded into the baseline and never reported. The first version took it on the thread.</td></tr>
+</table>
+<h2>Run it</h2>
+<pre>git clone https://github.com/gerardrecinto/usb-probe.git &amp;&amp; cd usb-probe
+cmake -S . -B build &amp;&amp; cmake --build build
+ctest --test-dir build --output-on-failure
+./build/usbprobe list</pre>
+</body></html>
